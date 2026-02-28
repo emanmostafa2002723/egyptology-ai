@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Logy</title>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Crimson+Pro:ital,wght@0,300;0,400;1,300&display=swap" rel="stylesheet" />
+<script src="https://cdnjs.cloudflare.com/ajax/libs/marked/9.1.6/marked.min.js"></script>
+<style>
+  :root {
+    --gold: #c9a84c;
+    --gold-light: #e8c97a;
+    --gold-dim: #8a6f2e;
+    --sand: #f5edd6;
+    --obsidian: #0e0c08;
+    --deep: #1a1608;
+    --stone: #2a2318;
+    --stone-light: #3d3425;
+    --accent-red: #8b2222;
+    --text-light: #f0e6c8;
+    --text-dim: #a89870;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body {
+    background: var(--obsidian);
+    font-family: 'Crimson Pro', Georgia, serif;
+    color: var(--text-light);
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  body::before {
+    content:'';
+    position:fixed;
+    inset:0;
+    background-image:
+      radial-gradient(ellipse at 20% 0%, rgba(201,168,76,0.08) 0%, transparent 60%),
+      radial-gradient(ellipse at 80% 100%, rgba(139,98,34,0.06) 0%, transparent 60%);
+    pointer-events:none;
+    z-index:0;
+  }
+  .border-strip {
+    height:5px;
+    background: linear-gradient(90deg, var(--accent-red) 0%, var(--gold) 20%, var(--accent-red) 40%, var(--gold) 60%, var(--accent-red) 80%, var(--gold) 100%);
+    flex-shrink:0; z-index:10;
+  }
+
+  /* ── Header ── */
+  header {
+    background: linear-gradient(180deg,#1e1a0e,#0e0c08);
+    border-bottom:1px solid var(--gold-dim);
+    padding:14px 24px;
+    display:flex; align-items:center; gap:14px;
+    flex-shrink:0; position:relative; z-index:10;
+  }
+  .eye-svg { width:40px; height:40px; flex-shrink:0; }
+
+  /* Title: "Egypto" faded, "logy" full gold */
+  .header-title {
+    font-family:'Cinzel',serif;
+    font-size:1.25rem;
+    font-weight:700;
+    letter-spacing:0.07em;
+    line-height:1;
+  }
+  .title-faded { color: rgba(201,168,76,0.32); }
+  .title-bold  { color: var(--gold); }
+
+  .header-right { margin-left:auto; display:flex; align-items:center; gap:14px; }
+  .status-pill {
+    display:flex; align-items:center; gap:6px;
+    font-size:0.72rem; color:var(--text-dim); letter-spacing:0.04em;
+  }
+  .status-dot {
+    width:7px; height:7px; background:#4caf6e; border-radius:50%;
+    box-shadow:0 0 7px #4caf6e88;
+    animation: pulse-dot 2s infinite;
+  }
+  @keyframes pulse-dot { 0%,100%{opacity:1} 50%{opacity:.4} }
+  .clear-btn {
+    background:transparent; border:1px solid #3a3020;
+    border-radius:3px; color:var(--text-dim);
+    font-family:'Crimson Pro',serif; font-size:0.78rem;
+    padding:4px 10px; cursor:pointer; transition:all .2s;
+  }
+  .clear-btn:hover { border-color:var(--accent-red); color:#d08080; }
+
+  /* ── Chat ── */
+  #chat {
+    flex:1; overflow-y:auto; padding:24px 20px;
+    display:flex; flex-direction:column; gap:18px;
+    position:relative; z-index:1; scroll-behavior:smooth;
+  }
+  #chat::-webkit-scrollbar { width:5px; }
+  #chat::-webkit-scrollbar-track { background:var(--deep); }
+  #chat::-webkit-scrollbar-thumb { background:var(--gold-dim); border-radius:3px; }
+
+  .message { display:flex; gap:10px; max-width:840px; animation:fadeUp .3s ease; }
+  @keyframes fadeUp { from{opacity:0;transform:translateY(10px)} to{opacity:1;transform:translateY(0)} }
+  .message.user { align-self:flex-end; flex-direction:row-reverse; }
+  .message.assistant { align-self:flex-start; }
+
+  .avatar {
+    width:33px; height:33px; border-radius:50%;
+    flex-shrink:0; display:flex; align-items:center; justify-content:center;
+    font-size:1rem; border:1px solid var(--gold-dim);
+  }
+  .message.assistant .avatar { background:linear-gradient(135deg,#2a2010,#1a1608); }
+  .message.user .avatar     { background:linear-gradient(135deg,#3d2a10,#2a1a08); }
+
+  .bubble {
+    padding:12px 16px; border-radius:4px;
+    line-height:1.75; font-size:0.96rem; max-width:700px;
+  }
+  .message.user .bubble {
+    background:linear-gradient(135deg,#2e2010,#1e1508);
+    border:1px solid var(--gold-dim); color:var(--sand);
+    border-radius:4px 4px 0 4px;
+  }
+  .message.assistant .bubble {
+    background:linear-gradient(135deg,#1e1b10,#141208);
+    border:1px solid #3a3020; border-left:3px solid var(--gold);
+    color:var(--text-light); border-radius:4px 4px 4px 0;
+  }
+
+  /* Markdown styles */
+  .bubble h1 { font-family:'Cinzel',serif; color:var(--gold); font-size:1.1rem; margin-bottom:10px; border-bottom:1px solid var(--gold-dim); padding-bottom:5px; }
+  .bubble h2 { font-family:'Cinzel',serif; color:var(--gold-light); font-size:.95rem; margin:12px 0 5px; }
+  .bubble h3 { color:var(--gold-dim); font-size:.9rem; margin:8px 0 3px; font-style:italic; }
+  .bubble ul, .bubble ol { padding-left:18px; margin:5px 0; }
+  .bubble li { margin:3px 0; color:var(--sand); }
+  .bubble strong { color:var(--gold-light); font-weight:600; }
+  .bubble em { color:var(--text-dim); }
+  .bubble hr { border:none; border-top:1px solid #3a3020; margin:10px 0; }
+  .bubble p { margin:5px 0; }
+  .bubble code { background:#0a0900; border:1px solid #3a3020; padding:1px 4px; border-radius:3px; font-size:.83rem; color:var(--gold-light); }
+
+  /* Welcome */
+  #welcome {
+    flex:1; display:flex; flex-direction:column;
+    align-items:center; justify-content:center;
+    text-align:center; gap:20px; padding:32px 20px;
+  }
+  #welcome .welcome-icon { font-size:3.2rem; }
+  #welcome h2 { font-family:'Cinzel',serif; font-size:1.4rem; color:var(--gold); letter-spacing:.09em; }
+  #welcome p { color:var(--text-dim); max-width:420px; line-height:1.7; font-size:.93rem; }
+  .suggestion-grid { display:grid; grid-template-columns:1fr 1fr; gap:9px; max-width:500px; width:100%; margin-top:6px; }
+  .suggestion {
+    background:linear-gradient(135deg,#1e1b10,#141208);
+    border:1px solid #3a3020; border-radius:4px;
+    padding:11px 13px; cursor:pointer; text-align:left;
+    transition:border-color .2s, transform .15s;
+    font-family:'Crimson Pro',serif; color:var(--text-light); font-size:.88rem;
+  }
+  .suggestion:hover { border-color:var(--gold-dim); transform:translateY(-1px); }
+  .suggestion .s-icon { font-size:1rem; display:block; margin-bottom:3px; }
+  .suggestion .s-text { color:var(--text-dim); font-size:.79rem; margin-top:2px; }
+
+  /* Typing */
+  .typing-indicator {
+    display:flex; align-items:center; gap:5px;
+    padding:13px 16px;
+    background:linear-gradient(135deg,#1e1b10,#141208);
+    border:1px solid #3a3020; border-left:3px solid var(--gold);
+    border-radius:4px 4px 4px 0; width:fit-content;
+  }
+  .typing-indicator i {
+    width:6px; height:6px; background:var(--gold-dim);
+    border-radius:50%; animation:bounce 1.2s infinite;
+    font-style:normal;
+  }
+  .typing-indicator i:nth-child(2){animation-delay:.2s}
+  .typing-indicator i:nth-child(3){animation-delay:.4s}
+  @keyframes bounce { 0%,60%,100%{transform:translateY(0);opacity:.4} 30%{transform:translateY(-5px);opacity:1} }
+
+  /* Input */
+  .input-area {
+    background:linear-gradient(180deg,#0e0c08,#1a1608);
+    border-top:1px solid var(--gold-dim);
+    padding:13px 18px; display:flex; gap:9px; align-items:flex-end;
+    flex-shrink:0; position:relative; z-index:10;
+  }
+  .upload-btn {
+    width:42px; height:42px; background:var(--stone);
+    border:1px solid var(--gold-dim); border-radius:4px;
+    color:var(--gold-dim); cursor:pointer; font-size:1.1rem;
+    display:flex; align-items:center; justify-content:center;
+    flex-shrink:0; transition:all .2s; position:relative;
+  }
+  .upload-btn:hover { background:var(--stone-light); color:var(--gold); }
+  .upload-btn input[type="file"] { position:absolute; inset:0; opacity:0; cursor:pointer; }
+
+  .input-wrapper { display:flex; flex-direction:column; flex:1; }
+
+  #image-preview-bar {
+    display:none; align-items:center; gap:8px;
+    padding:5px 9px; background:var(--stone);
+    border:1px solid var(--gold-dim); border-radius:4px;
+    font-size:.8rem; color:var(--text-dim); margin-bottom:6px;
+  }
+  #image-preview-bar.visible { display:flex; }
+  #image-preview-bar img { width:32px; height:32px; object-fit:cover; border-radius:2px; border:1px solid var(--gold-dim); }
+  .remove-img { margin-left:auto; cursor:pointer; color:var(--accent-red); font-size:.95rem; padding:1px 5px; border-radius:3px; }
+  .remove-img:hover { background:#2a1010; }
+
+  textarea {
+    flex:1; background:var(--stone); border:1px solid #3a3020;
+    border-radius:4px; color:var(--text-light);
+    font-family:'Crimson Pro',serif; font-size:.98rem;
+    padding:10px 13px; resize:none; outline:none;
+    min-height:42px; max-height:120px; line-height:1.5;
+    transition:border-color .2s;
+  }
+  textarea::placeholder { color:var(--text-dim); }
+  textarea:focus { border-color:var(--gold-dim); }
+
+  #send-btn {
+    width:42px; height:42px;
+    background:linear-gradient(135deg,var(--gold),var(--gold-dim));
+    border:none; border-radius:4px; color:var(--obsidian);
+    font-size:1rem; cursor:pointer;
+    display:flex; align-items:center; justify-content:center;
+    flex-shrink:0; transition:opacity .2s, transform .15s; font-weight:bold;
+  }
+  #send-btn:hover { opacity:.9; transform:scale(1.04); }
+  #send-btn:disabled { opacity:.4; cursor:not-allowed; transform:none; }
+
+  .error-bubble {
+    background:#1a0808; border:1px solid #5a2020;
+    border-left:3px solid var(--accent-red);
+    padding:11px 15px; border-radius:4px; color:#d08080; font-size:.9rem;
+  }
+</style>
+</head>
+<body>
+<div class="border-strip"></div>
+
+<header>
+  <svg class="eye-svg" viewBox="0 0 44 44" fill="none">
+    <ellipse cx="22" cy="22" rx="18" ry="10" stroke="#c9a84c" stroke-width="1.5"/>
+    <circle cx="22" cy="22" r="5" fill="#c9a84c"/>
+    <circle cx="22" cy="22" r="2.5" fill="#0e0c08"/>
+    <line x1="22" y1="27" x2="18" y2="34" stroke="#c9a84c" stroke-width="1.5"/>
+    <line x1="18" y1="34" x2="20" y2="36" stroke="#c9a84c" stroke-width="1.5"/>
+    <line x1="20" y1="36" x2="24" y2="32" stroke="#c9a84c" stroke-width="1.5"/>
+  </svg>
+
+  <div class="header-title">
+    <span class="title-faded">Egypto</span><span class="title-bold">logy</span>
+  </div>
+
+  <div class="header-right">
+    <div class="status-pill"><div class="status-dot"></div> Connected</div>
+    <button class="clear-btn" onclick="clearSession()">🗑 New Chat</button>
+  </div>
+</header>
+
+<div id="chat">
+  <div id="welcome">
+    <div class="welcome-icon">𓂀</div>
+    <h2>Keeper of Ancient Knowledge</h2>
+    <p>Ask about pharaohs, dynasties, and myths — or upload a photo of an artifact for analysis. Plan your Egypt journey or discover what to do near iconic sites.</p>
+    <div class="suggestion-grid">
+      <button class="suggestion" onclick="sendSuggestion(this)">
+        <span class="s-icon">🏺</span>Who was Ramesses II?
+        <div class="s-text">History question</div>
+      </button>
+      <button class="suggestion" onclick="sendSuggestion(this)">
+        <span class="s-icon">🗓</span>Plan a 4-day trip to Egypt
+        <div class="s-text">Travel itinerary</div>
+      </button>
+      <button class="suggestion" onclick="sendSuggestion(this)">
+        <span class="s-icon">🍽</span>Restaurants near Luxor Temple
+        <div class="s-text">Nearby places</div>
+      </button>
+      <button class="suggestion" onclick="sendSuggestion(this)">
+        <span class="s-icon">📜</span>What is the Book of the Dead?
+        <div class="s-text">History question</div>
+      </button>
+    </div>
+  </div>
+</div>
+
+<div class="input-area">
+  <div class="upload-btn" title="Upload artifact image">
+    📷
+    <input type="file" id="image-input" accept="image/jpeg,image/png,image/webp" onchange="handleImageSelect(event)" />
+  </div>
+  <div class="input-wrapper">
+    <div id="image-preview-bar">
+      <img id="preview-thumb" src="" alt="preview" />
+      <span id="preview-name">image.jpg</span>
+      <span class="remove-img" onclick="clearImage()">✕</span>
+    </div>
+    <textarea
+      id="msg-input"
+      placeholder="Ask about Egyptian history, plan a trip, or upload an artifact image…"
+      rows="1"
+      onkeydown="handleKey(event)"
+      oninput="autoResize(this)"
+    ></textarea>
+  </div>
+  <button id="send-btn" onclick="sendMessage()">➤</button>
+</div>
+
+<div class="border-strip"></div>
+
+<script>
+  const API_BASE = 'http://localhost:8000';
+  let sessionId  = null;
+  let pendingImage = null;
+
+  const chat    = document.getElementById('chat');
+  const input   = document.getElementById('msg-input');
+  const sendBtn = document.getElementById('send-btn');
+
+  function autoResize(el) {
+    el.style.height = 'auto';
+    el.style.height = Math.min(el.scrollHeight, 120) + 'px';
+  }
+  function handleKey(e) {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+  }
+  function handleImageSelect(e) {
+    const file = e.target.files[0]; if (!file) return;
+    pendingImage = file;
+    document.getElementById('preview-thumb').src = URL.createObjectURL(file);
+    document.getElementById('preview-name').textContent = file.name;
+    document.getElementById('image-preview-bar').classList.add('visible');
+    input.placeholder = 'Describe what you want to know, or just send to analyze…';
+    input.focus();
+  }
+  function clearImage() {
+    pendingImage = null;
+    document.getElementById('image-input').value = '';
+    document.getElementById('image-preview-bar').classList.remove('visible');
+    input.placeholder = 'Ask about Egyptian history, plan a trip, or upload an artifact image…';
+  }
+  function sendSuggestion(btn) {
+    const text = btn.querySelector('.s-icon').nextSibling.textContent.trim();
+    input.value = text;
+    sendMessage();
+  }
+  async function clearSession() {
+    if (sessionId) {
+      await fetch(`${API_BASE}/session/${sessionId}/clear`, { method:'DELETE' }).catch(()=>{});
+      sessionId = null;
+    }
+    chat.innerHTML = '';
+    buildWelcome();
+  }
+  function buildWelcome() {
+    const w = document.createElement('div');
+    w.id = 'welcome';
+    w.innerHTML = `
+      <div class="welcome-icon">𓂀</div>
+      <h2>Keeper of Ancient Knowledge</h2>
+      <p>Ask about pharaohs, dynasties, and myths — or upload a photo of an artifact for analysis.</p>
+      <div class="suggestion-grid">
+        <button class="suggestion" onclick="sendSuggestion(this)"><span class="s-icon">🏺</span>Who was Ramesses II?<div class="s-text">History question</div></button>
+        <button class="suggestion" onclick="sendSuggestion(this)"><span class="s-icon">🗓</span>Plan a 4-day trip to Egypt<div class="s-text">Travel itinerary</div></button>
+        <button class="suggestion" onclick="sendSuggestion(this)"><span class="s-icon">🍽</span>Restaurants near Luxor Temple<div class="s-text">Nearby places</div></button>
+        <button class="suggestion" onclick="sendSuggestion(this)"><span class="s-icon">📜</span>What is the Book of the Dead?<div class="s-text">History question</div></button>
+      </div>`;
+    chat.appendChild(w);
+  }
+
+  async function sendMessage() {
+    const text = input.value.trim();
+    if (!text && !pendingImage) return;
+
+    const welcome = document.getElementById('welcome');
+    if (welcome) welcome.remove();
+
+    const userText = text || '(Analyze this artifact image)';
+    appendUserMessage(userText, pendingImage);
+
+    input.value = '';
+    input.style.height = 'auto';
+    sendBtn.disabled = true;
+
+    const imageToSend = pendingImage;
+    clearImage();
+    const typingEl = appendTyping();
+
+    try {
+      let response, data;
+
+      if (imageToSend) {
+        const formData = new FormData();
+        formData.append('file', imageToSend);
+        if (sessionId) formData.append('session_id', sessionId);
+        response = await fetch(`${API_BASE}/analyze-image`, { method:'POST', body:formData });
+      } else {
+        response = await fetch(`${API_BASE}/ask`, {
+          method:'POST',
+          headers:{ 'Content-Type':'application/json' },
+          body: JSON.stringify({ message:text, session_id:sessionId }),
+        });
+      }
+
+      typingEl.remove();
+
+      if (!response.ok) {
+        const err = await response.json().catch(() => ({ detail:'Unknown error' }));
+        appendError(`Server error ${response.status}: ${err.detail || JSON.stringify(err)}`);
+        return;
+      }
+
+      data = await response.json();
+      sessionId = data.session_id;
+      appendAssistantMessage(data.response);
+
+    } catch (err) {
+      typingEl.remove();
+      if (err.message && err.message.includes('fetch')) {
+        appendError('Cannot reach the backend.\n\nMake sure your server is running:\nuvicorn app.main:app --reload --port 8000');
+      } else {
+        appendError(err.message || 'Unknown error');
+      }
+    } finally {
+      sendBtn.disabled = false;
+      input.focus();
+    }
+  }
+
+  function appendUserMessage(text, image) {
+    const el = document.createElement('div');
+    el.className = 'message user';
+    el.innerHTML = `
+      <div class="avatar">𓂃</div>
+      <div class="bubble">${image
+        ? `<img src="${URL.createObjectURL(image)}" style="max-width:180px;border-radius:4px;display:block;margin-bottom:7px;border:1px solid #3a3020;" />`
+        : ''}${escapeHtml(text)}</div>`;
+    chat.appendChild(el);
+    scrollBottom();
+  }
+
+  function appendAssistantMessage(markdown) {
+    const el = document.createElement('div');
+    el.className = 'message assistant';
+    el.innerHTML = `
+      <div class="avatar">𓂀</div>
+      <div class="bubble">${marked.parse(markdown)}</div>`;
+    chat.appendChild(el);
+    scrollBottom();
+  }
+
+  function appendError(msg) {
+    const el = document.createElement('div');
+    el.className = 'message assistant';
+    el.innerHTML = `<div class="avatar">𓂀</div><div class="error-bubble">⚠️ ${escapeHtml(msg)}</div>`;
+    chat.appendChild(el);
+    scrollBottom();
+  }
+
+  function appendTyping() {
+    const el = document.createElement('div');
+    el.className = 'message assistant';
+    el.innerHTML = `<div class="avatar">𓂀</div><div class="typing-indicator"><i></i><i></i><i></i></div>`;
+    chat.appendChild(el);
+    scrollBottom();
+    return el;
+  }
+
+  function scrollBottom() { chat.scrollTop = chat.scrollHeight; }
+
+  function escapeHtml(str) {
+    return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\n/g,'<br>');
+  }
+</script>
+</body>
+</html>
